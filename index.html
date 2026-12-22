@@ -4,35 +4,126 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>じゃんけんアプリ</title>
+  <title>クリスマスじゃんけん</title>
+  <meta name="claude:search" content="クリスマス仕様のじゃんけんゲーム。日本語と英語を切り替えられる。サンタの袖の手とグー・チョキ・パーで10回勝負し、勝敗に応じて電球が光る。雪の夜にツリーと家が並ぶ画面。Christmas rock paper scissors game in Japanese and English.">
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&display=swap" rel="stylesheet" />
+  <style>
+    /* ===== クリスマスバージョン ===== */
+    html { background: #0d2b45; }
+    body {
+      font-family: "Mochiy Pop One", "Hiragino Maru Gothic ProN", "Yu Gothic UI", sans-serif;
+      padding-bottom: 7rem;
+      overflow-x: hidden;
+    }
+
+    /* 背景（夜空・雪の丘・ツリー・家） */
+    .scene { position: fixed; inset: 0; z-index: -1; overflow: hidden;
+      background: linear-gradient(#0d2b45, #1f5673 60%, #6fa3b5); }
+    .scene svg, .scene canvas { position: absolute; display: block; }
+    .moon { top: max(150px, 15vh); right: 5vw; width: clamp(48px, 9vw, 120px); }
+    .hills { left: 0; bottom: 0; width: 100%; height: 24vh; }
+    .tree { left: max(-14px, 4vw - 24px); bottom: 5vh; width: clamp(110px, 24vw, 340px); }
+    .house { right: max(-10px, 4vw - 24px); bottom: 7vh; width: clamp(100px, 21vw, 300px); }
+    .scene canvas { inset: 0; width: 100%; height: 100%; }
+
+    /* 10回分の電球 */
+    .lights { display: flex; width: 100%; height: 56px; }
+    .bulb { flex: 1; position: relative; }
+    .bulb::before { content: ""; position: absolute; inset: -14px 0 auto; height: 32px;
+      border-bottom: 3px solid #0a4a33; border-radius: 0 0 50% 50%; }
+    .bulb i { position: absolute; top: 15px; left: 50%; width: 20px; height: 28px; margin-left: -10px;
+      border-radius: 45% 45% 50% 50% / 35% 35% 65% 65%; border-top: 7px solid #0a4a33;
+      background: #50718a; transition: background .3s, box-shadow .3s; }
+    .bulb.win i { background: #ffd84a; box-shadow: 0 4px 22px 7px #ffd84aa6; }
+    .bulb.draw i { background: #a5ecff; box-shadow: 0 4px 16px 4px #a5ecff80; }
+    .bulb.lose i { background: #e5484d; }
+
+    /* サンタの袖 */
+    .santa { position: relative; width: 256px; height: 272px; }
+    .santa img { position: absolute; inset: 0; width: 256px; height: 210px; object-fit: contain; object-position: bottom; }
+    .santa .sleeve { position: absolute; left: 50%; bottom: 0; width: 210px; margin-left: -105px; }
+
+    /* 言語切り替え */
+    .lang { display: flex; margin-bottom: 10px; border: 2px solid #fff; border-radius: 999px; overflow: hidden; }
+    .lang button { min-height: 40px; min-width: 92px; padding: 0 14px; color: #fff; font-size: 14px; }
+    .lang button[aria-pressed="true"] { background: #fff; color: #991b1b; }
+    .lang button:focus-visible { outline-offset: -5px; outline-color: #e5484d; }
+    html[lang="en"] h1 { font-size: clamp(1.1rem, 5.2vw, 1.875rem); line-height: 2.25rem; }
+
+    .janken-btn { min-height: 48px; box-shadow: 0 4px 0 #0005; transition: transform .1s, opacity .2s; }
+    .janken-btn:active { transform: translateY(3px); }
+    .janken-btn:disabled { opacity: .5; cursor: default; }
+    button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+    #result { min-height: 100px; align-content: center; }
+    #result:not(:empty) { background: #7d1420; border-radius: 14px; padding: 8px 20px; }
+    .card { background: #fffaf0; color: #5b1a1a; border-radius: 14px; padding: 14px 22px;
+      border-top: 10px solid #c62835; box-shadow: 0 6px 18px #0004; }
+
+    @media (max-width: 420px) { html[lang="en"] .janken-btn { padding-inline: 8px; margin-inline: -4px; } }
+    @media (prefers-reduced-motion: reduce) { .bulb i, .janken-btn { transition: none; } }
+  </style>
 </head>
 
-<body class="flex flex-col items-center justify-start min-h-screen text-center overflow-y-auto"
-  style="background-image: url('assets/images/background.jpg'); background-size: cover; background-position: center;">
+<body class="flex flex-col items-center justify-start min-h-screen text-center overflow-y-auto">
 
-  <h1 class="mt-6 text-3xl font-bold mb-6 text-yellow-600" data-aos="fade-down">じゃんけんアプリ ✊✌️🖐️</h1>
+  <div class="scene" aria-hidden="true">
+    <svg class="moon" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="#fff3c4"/><circle cx="34" cy="38" r="8" fill="#f3dfa0"/><circle cx="62" cy="62" r="11" fill="#f3dfa0"/><circle cx="66" cy="28" r="5" fill="#f3dfa0"/></svg>
+    <svg class="hills" viewBox="0 0 1600 300" preserveAspectRatio="none"><path d="M0 120Q400-40 850 110T1600 60V300H0Z" fill="#c4dde6"/><path d="M0 190Q300 90 760 190T1600 150V300H0Z" fill="#f4fafc"/></svg>
+    <svg class="house" viewBox="0 0 300 270">
+      <path d="M205 40h34v70h-34z" fill="#8a3b2e"/><rect x="199" y="30" width="46" height="16" rx="8" fill="#fff"/>
+      <path d="M45 125h210v135H45z" fill="#a8452f"/>
+      <path d="M150 25L278 138H22Z" fill="#5a2a22"/><path d="M150 14L290 134q6 16-12 14-14-14-26-2-14-18-30-4-14-20-32-6-20-16-40 0-18-14-32 6-16-14-30 4-12-12-26 2-18 2-12-14Z" fill="#fff"/>
+      <g fill="#ffd84a" stroke="#5a2a22" stroke-width="6"><path d="M66 172h46v44H66zM188 172h46v44h-46z"/><path d="M89 172v44M66 194h46M211 172v44M188 194h46"/></g>
+      <path d="M128 260v-64a22 22 0 0 1 44 0v64z" fill="#0f6b47"/><circle cx="150" cy="202" r="11" fill="none" stroke="#e5484d" stroke-width="6"/>
+      <ellipse cx="150" cy="262" rx="146" ry="10" fill="#fff"/>
+    </svg>
+    <svg class="tree" viewBox="0 0 300 400">
+      <path d="M132 330h36v52h-36z" fill="#6d4027"/>
+      <g fill="#0f6b47"><path d="M150 175L278 325Q214 350 150 338T22 325Z"/><path fill="#14804f" d="M150 105L250 238Q200 258 150 248T50 238Z"/><path fill="#1a965c" d="M150 38L220 152Q185 168 150 160T80 152Z"/></g>
+      <g fill="none" stroke="#ffe9a8" stroke-width="5" stroke-linecap="round"><path d="M100 132Q150 156 206 130M74 212Q150 246 232 214M46 300Q150 336 258 302"/></g>
+      <g fill="#e5484d"><circle cx="128" cy="118" r="10"/><circle cx="190" cy="198" r="12"/><circle cx="88" cy="286" r="13"/><circle cx="212" cy="284" r="12"/></g>
+      <g fill="#ffd84a"><circle cx="168" cy="96" r="8"/><circle cx="112" cy="192" r="11"/><circle cx="150" cy="284" r="13"/></g>
+      <path d="M150 4l11 24 26 3-19 18 5 26-23-13-23 13 5-26-19-18 26-3z" fill="#ffd84a"/>
+      <path d="M34 340h62v44H34z" fill="#c62835"/><path d="M59 340h12v44H59z" fill="#fff"/><path d="M200 330h70v54h-70z" fill="#2a7fa8"/><path d="M229 330h12v54h-12z" fill="#ffd84a"/>
+      <ellipse cx="150" cy="386" rx="146" ry="12" fill="#fff"/>
+    </svg>
+    <canvas id="snow"></canvas>
+  </div>
 
-  <div class="mb-4" data-aos="zoom-in">
-    <img id="compHand" src="assets/images/rock.png" alt="グー" class="w-64 h-64 rounded">
+  <div id="lights" class="lights" role="img" data-i18n-label="lights"></div>
+
+  <h1 class="mt-2 text-3xl mb-2 text-white" data-aos="fade-down" data-i18n="title">クリスマスじゃんけん</h1>
+
+  <div class="lang" role="group" aria-label="言語 / Language">
+    <button type="button" lang="ja" data-lang="ja" onclick="setLang('ja')">日本語</button>
+    <button type="button" lang="en" data-lang="en" onclick="setLang('en')">English</button>
+  </div>
+
+  <div class="santa mb-5" data-aos="zoom-in">
+    <img id="compHand" src="assets/images/rock.png" alt="グー">
+    <svg class="sleeve" viewBox="0 0 210 92" aria-hidden="true"><path d="M30 40h150l12 52H18z" fill="#d42a38"/><path d="M26 8Q42-2 58 7 74-3 90 6 106-3 122 6 138-3 154 7 170-2 186 8 206 12 202 30 206 48 184 50 168 58 152 51 136 59 120 52 104 60 88 52 72 59 56 51 40 58 24 50 4 48 8 30 4 12 26 8Z" fill="#fff" stroke="#d5e2e8" stroke-width="2"/></svg>
   </div>
 
   <div class="flex gap-4 mb-6" data-aos="fade-up">
-    <button onclick="play('グー')" class="px-4 py-2 bg-green-500 text-white rounded janken-btn">✊ グー</button>
-    <button onclick="play('チョキ')" class="px-4 py-2 bg-yellow-500 text-white rounded janken-btn">✌️ チョキ</button>
-    <button onclick="play('パー')" class="px-4 py-2 bg-red-500 text-white rounded janken-btn">🖐️ パー</button>
+    <button onclick="play('グー')" class="px-4 py-2 bg-green-700 text-white rounded janken-btn">✊ <span data-i18n="グー">グー</span></button>
+    <button onclick="play('チョキ')" class="px-4 py-2 bg-yellow-400 text-red-950 rounded janken-btn">✌️ <span data-i18n="チョキ">チョキ</span></button>
+    <button onclick="play('パー')" class="px-4 py-2 bg-red-600 text-white rounded janken-btn">🖐️ <span data-i18n="パー">パー</span></button>
   </div>
 
-  <div id="result" class="text-xl mb-4 text-orange-500 font-semibold" data-aos="fade-in"></div>
-  <div class="mb-2 text-yellow-600">スコア: <span id="score">0</span> 点 / 回数: <span id="rounds">0</span> / 10</div>
-  <div class="mb-2 text-yellow-600">ベスト5スコア: <span id="bestScores">-</span></div>
-  <div class="mb-4 text-yellow-600">ワースト5スコア: <span id="worstScores">-</span></div>
+  <div id="result" class="text-lg mb-4 text-white" aria-live="polite"></div>
+  <div class="card">
+  <div class="mb-2"><span data-i18n="score">スコア</span>: <span id="score">0</span> <span data-i18n="points">点</span> / <span data-i18n="rounds">回数</span>: <span id="rounds">0</span> / 10</div>
+  <div class="mb-2"><span data-i18n="best">ベスト5スコア</span>: <span id="bestScores">-</span></div>
+  <div><span data-i18n="worst">ワースト5スコア</span>: <span id="worstScores">-</span></div>
+  </div>
 
-  <div class="mt-4 mb-8" data-aos="flip-left">
+  <div class="mt-4 mb-8">
     <button onclick="resetGame()"
-      class="px-6 py-3 bg-white text-black font-bold border border-gray-400 rounded hover:bg-gray-200 shadow-md">
-      🔄 リセット
+      class="px-6 py-3 bg-white text-red-800 border-2 border-red-700 rounded hover:bg-red-50 shadow-md">
+      🔄 <span data-i18n="reset">リセット</span>
     </button>
   </div>
 
@@ -51,12 +142,62 @@
     ];
     const handNames = ["グー", "チョキ", "パー"];
 
+    // 表示する文章（日本語・英語）
+    const TEXT = {
+      ja: {
+        title: "クリスマスじゃんけん", "グー": "グー", "チョキ": "チョキ", "パー": "パー",
+        score: "スコア", points: "点", rounds: "回数", best: "ベスト5スコア", worst: "ワースト5スコア",
+        reset: "リセット", you: "あなた", computer: "コンピューター",
+        win: "あなたの勝ち！", draw: "あいこ！", lose: "あなたの負け！",
+        over: "ゲーム終了！メリークリスマス🎄", lights: "10回分の勝敗を表す電球"
+      },
+      en: {
+        title: "Christmas Rock Paper Scissors", "グー": "Rock", "チョキ": "Scissors", "パー": "Paper",
+        score: "Score", points: "pts", rounds: "Round", best: "Best 5 scores", worst: "Worst 5 scores",
+        reset: "Reset", you: "You", computer: "Computer",
+        win: "You win!", draw: "It's a draw!", lose: "You lose!",
+        over: "Game over! Merry Christmas🎄", lights: "Light bulbs showing the results of 10 rounds"
+      }
+    };
+    let lang = "ja";
+    let lastResult = null; // 表示中の結果 { user, comp, type }
+
+    function setLang(next) {
+      lang = next;
+      try { localStorage.setItem("lang", lang); } catch (e) { }
+      const t = TEXT[lang];
+      document.documentElement.lang = lang;
+      document.title = t.title;
+      document.querySelectorAll("[data-i18n]").forEach(el => el.textContent = t[el.dataset.i18n]);
+      document.querySelectorAll("[data-i18n-label]").forEach(el => el.setAttribute("aria-label", t[el.dataset.i18nLabel]));
+      document.querySelectorAll("[data-lang]").forEach(b => b.setAttribute("aria-pressed", b.dataset.lang === lang));
+      updateHandAlt();
+      showResult();
+    }
+
+    function updateHandAlt() {
+      document.getElementById("compHand").alt = TEXT[lang][handNames[currentIndex]];
+    }
+
+    function showResult() {
+      const t = TEXT[lang], r = lastResult;
+      document.getElementById("result").innerHTML = !r ? "" :
+        `${t.you}: ${t[r.user]} | ${t.computer}: ${t[r.comp]}<br><strong>${t[r.type]}</strong>` +
+        (rounds === 10 ? `<br><strong class='text-yellow-300'>${t.over}</strong>` : "");
+    }
+
     let currentIndex = 0;
     let intervalId = null;
     let compChoice = "";
 
     let score = 0;
     let rounds = 0;
+    let nextRoundTimer = null; // 結果表示中（次の勝負待ち）のタイマー
+
+    // 電球：1回ごとに1つ点灯（金＝勝ち、水色＝あいこ、赤＝負け）
+    const lights = document.getElementById("lights");
+    lights.innerHTML = '<span class="bulb"><i></i></span>'.repeat(10);
+    const lightBulb = type => lights.children[rounds - 1].classList.add(type);
 
     function startAnimation() {
       if (intervalId) clearInterval(intervalId);
@@ -69,10 +210,11 @@
     function stopAnimation() {
       clearInterval(intervalId);
       compChoice = handNames[currentIndex];
+      updateHandAlt();
     }
 
     function play(userHand) {
-      if (rounds >= 10) return;
+      if (rounds >= 10 || nextRoundTimer) return;
 
       stopAnimation();
       rounds++;
@@ -81,35 +223,42 @@
       let point = 0;
 
       if (userHand === compChoice) {
-        result = "あいこ！";
+        result = "draw";
         point = 1;
+        lightBulb("draw");
         document.getElementById("drawSound").play();
       } else if (
         (userHand === "グー" && compChoice === "チョキ") ||
         (userHand === "チョキ" && compChoice === "パー") ||
         (userHand === "パー" && compChoice === "グー")
       ) {
-        result = "あなたの勝ち！";
+        result = "win";
         point = 3;
+        lightBulb("win");
+        burst();
         document.getElementById("winSound").play();
       } else {
-        result = "あなたの負け！";
+        result = "lose";
+        lightBulb("lose");
         document.getElementById("loseSound").play();
       }
 
       score += point;
-      document.getElementById("result").innerHTML =
-        `あなた: ${userHand} | コンピューター: ${compChoice}<br><strong>${result}</strong>`;
+      lastResult = { user: userHand, comp: compChoice, type: result };
+      showResult();
       updateStats();
 
       if (rounds === 10) {
         saveBestScore(score);
         saveWorstScore(score);
         disableButtons();
-        document.getElementById("result").innerHTML += "<br><strong class='text-red-300'>ゲーム終了！</strong>";
       } else {
-        setTimeout(() => {
-          document.getElementById("result").innerHTML = "";
+        disableButtons();
+        nextRoundTimer = setTimeout(() => {
+          nextRoundTimer = null;
+          enableButtons();
+          lastResult = null;
+          showResult();
           startAnimation();
         }, 1500);
       }
@@ -154,15 +303,91 @@
       document.querySelectorAll(".janken-btn").forEach(btn => btn.disabled = true);
     }
 
+    function enableButtons() {
+      document.querySelectorAll(".janken-btn").forEach(btn => btn.disabled = false);
+    }
+
     function resetGame() {
+      clearTimeout(nextRoundTimer);
+      nextRoundTimer = null;
       score = 0;
       rounds = 0;
       document.getElementById("score").textContent = "0";
       document.getElementById("rounds").textContent = "0";
-      document.getElementById("result").innerHTML = "";
-      document.querySelectorAll(".janken-btn").forEach(btn => btn.disabled = false);
+      lastResult = null;
+      showResult();
+      [...lights.children].forEach(b => b.className = "bulb");
+      enableButtons();
       startAnimation();
     }
+
+    // 雪と、勝ったときに舞う星
+    const snow = document.getElementById("snow");
+    const ctx = snow.getContext("2d");
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let flakes = [], sparks = [];
+
+    function setupSnow() {
+      snow.width = innerWidth;
+      snow.height = innerHeight;
+      flakes = Array.from({ length: Math.min(140, Math.round(innerWidth / 7)) }, () => ({
+        x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+        r: 1 + Math.random() * 3, phase: Math.random() * 6
+      }));
+      if (calm) drawSnow(0, 0);
+    }
+
+    function burst() {
+      if (calm) return;
+      const box = document.getElementById("compHand").getBoundingClientRect();
+      for (let i = 0; i < 36; i++) {
+        const a = Math.random() * Math.PI * 2, v = 120 + Math.random() * 260;
+        sparks.push({ x: box.left + box.width / 2, y: box.top + box.height / 2,
+          vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, life: 1.3,
+          color: ["#ffd84a", "#ffffff", "#ff8a8e"][i % 3] });
+      }
+    }
+
+    function drawSnow(t, dt) {
+      ctx.clearRect(0, 0, snow.width, snow.height);
+      ctx.fillStyle = "#ffffffd9";
+      ctx.beginPath();
+      for (const f of flakes) {
+        f.y += (18 + f.r * 14) * dt;
+        f.x += Math.sin(t / 1400 + f.phase) * 14 * dt;
+        if (f.y > snow.height + 5) { f.y = -5; f.x = Math.random() * snow.width; }
+        ctx.moveTo(f.x + f.r, f.y);
+        ctx.arc(f.x, f.y, f.r, 0, 7);
+      }
+      ctx.fill();
+      sparks = sparks.filter(s => (s.life -= dt) > 0);
+      for (const s of sparks) {
+        s.vy += 320 * dt; s.x += s.vx * dt; s.y += s.vy * dt;
+        ctx.globalAlpha = Math.min(1, s.life);
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        for (let k = 0; k < 10; k++) {
+          const q = k * Math.PI / 5 - Math.PI / 2, d = k % 2 ? 4 : 9;
+          ctx.lineTo(s.x + Math.cos(q) * d, s.y + Math.sin(q) * d);
+        }
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    let last = 0;
+    function loop(t) {
+      drawSnow(t, Math.min(0.05, (t - last) / 1000));
+      last = t;
+      requestAnimationFrame(loop);
+    }
+    addEventListener("resize", setupSnow);
+    setupSnow();
+    if (!calm) requestAnimationFrame(loop);
+
+    let savedLang = null;
+    try { savedLang = localStorage.getItem("lang"); } catch (e) { }
+    setLang(savedLang === "en" ? "en" : "ja");
 
     updateBestScores();
     updateWorstScores();
